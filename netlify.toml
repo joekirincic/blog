@@ -1,5 +1,15 @@
 [build]
   publish = "docs"
-  command = "echo 'Using pre-built site'"
+  command = "bash netlify-build.sh"
 
-# Branch deploys enabled - drafts branch will deploy to drafts--{site-name}.netlify.app
+# Production (main -> joekirincic.com) renders with the default profile, so
+# posts marked `draft: true` are left out (draft-mode: gone in _quarto.yml).
+#
+# Every other deploy renders with the drafts profile (_quarto-drafts.yml), so
+# drafts are visible: branch deploys such as the drafts branch
+# (drafts.joekirincic.com), and pull request deploy previews.
+[context.branch-deploy.environment]
+  QUARTO_PROFILE = "drafts"
+
+[context.deploy-preview.environment]
+  QUARTO_PROFILE = "drafts"
