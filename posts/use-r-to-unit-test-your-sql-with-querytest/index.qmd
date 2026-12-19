@@ -3,19 +3,19 @@ title: "Unit test your SQL with the `{querytest}` package"
 description: "Learn about new R and Python packages for unit testing SQL, no production data required."
 author: "Joe Kirincic"
 date: "2026-12-18"
-categories: [R,databases]
+categories: [R,Python,databases]
 draft: true
 ---
 
 ## Introduction
 
-You've just finished an 800 line SQL query. It's a beautiful behemoth with CTEs, some window functions, and a bunch of joins you're mostly sure won't duplicate rows. How do you know it's right? If you're like me, you run it against whatever's sitting in the prod database, verifying against a representative sample and hoping for the best. That works until it doesn't. We can do better. In this post, I want to introduce a new project I've been working on called `{querytest}`. It's a pair of R and Python packages whose purpose is to make writing unit tests for SQL not only possible but easy.
+You've just finished an 800 line SQL query. It's a beautiful behemoth with CTEs, some window functions, and a bunch of joins you're mostly sure won't duplicate rows. How do you know it's right? If you're like me, you run it against whatever's sitting in the prod database, verifying against a representative sample and hoping for the best. We all know how well that goes, and I think we can do better. In this post, I want to introduce a new project I've been working on called `{querytest}`. It's a pair of R and Python packages whose purpose is to make writing unit tests for SQL not only possible but easy.
 
 ## Motivation
 
 I've been writing SQL for almost a decade[^4]. Most relational data lives in databases, and when you're processing millions or billions of records, it's best to do that work on the engine designed for it, which means writing SQL. SQL is great, but it has its warts, and the biggest one for me has been testing.
 
-That's not to say there's no tooling. [pgTAP](https://pgtap.org/documentation.html) has been around for a while, but it was designed for DBAs, not data analysts and data scientists. [`dbt`](https://docs.getdbt.com/) and [`sqlmesh`](https://sqlmesh.readthedocs.io/) both let you write unit tests with mocked inputs, and `sqlmesh` can even run them on DuckDB instead of your warehouse. These are great tools, but they only work within their framework: your SQL has to live in a dbt or SQLMesh project, and the tests are written in YAML. A lot of the SQL I write doesn't fit that mold. It's a `.sql` file or a string in a script, or a Shiny app, or a FastAPI/Plumber API. Besides, R and Python already have amazing tooling for automated tests. What would be ideal is if I could use `{testthat}` or `pytest` to test my SQL as well. That's precisely what `{querytest}` does.
+That's not to say there's no tooling. [pgTAP](https://pgtap.org/documentation.html) has been around for a while, but it was designed for DBAs, not data analysts and data scientists. [`dbt`](https://docs.getdbt.com/) and [`sqlmesh`](https://sqlmesh.readthedocs.io/) both let you write unit tests with mocked inputs, and `sqlmesh` can even run them on DuckDB instead of your warehouse. These are great tools, but they only work within their framework: your SQL has to live in a dbt or SQLMesh project, and the tests are written in YAML. A lot of the SQL I write doesn't fit that mold. It's a `.sql` file/string in a script, or a Shiny app, or a FastAPI/Plumber API. Besides, R and Python already have amazing tooling for automated tests. What would be ideal is if I could use `{testthat}` or `pytest` to test my SQL as well. That's precisely what `{querytest}` does.
 
 ## A quick demo
 
@@ -116,7 +116,6 @@ def test_transactions_land_in_the_right_category():
         source_dialect="postgres",
         ignore_row_order=True,
     )
-# Test passed with 1 success.
 ```
 
 :::
@@ -162,9 +161,9 @@ If you'd rather get the rows back and write your own expectations, the `run_mock
 
 ## How `{querytest}` works
 
-What we just saw might seem like magic. How could passing mock data work when the SQL is written against tables in a database? How could the query have run at all when we never passed in a database connection? These are great questions. When you run a test, several things happen. First, `{querytest}` injects your mock data into the SQL as CTEs and swaps every reference to a table with a reference to its corresponding CTE. Next it translates the modified query from the dialect you wrote it in (Postgres, in our case) to DuckDB's. Finally it opens a fresh in-memory DuckDB database, runs the translated query there, and hands back the results. This isn't limited to Postgres: the same flow works for Snowflake, BigQuery, Redshift, and more.
+What we just saw might seem like magic. How could passing mock data work when the SQL is written against tables in a database? How could the query have run at all when we never passed in a database connection? When you run a test, several things happen. First, `{querytest}` injects your mock data into the SQL as CTEs and swaps every reference to a table with a reference to its corresponding CTE. Next it translates the modified query from the dialect you wrote it in (Postgres, in our case) to DuckDB's. Finally it opens a fresh in-memory DuckDB database, runs the translated query there, and hands back the results. This isn't limited to Postgres: the same flow works for Snowflake, BigQuery, Redshift, and more.
 
-While it may have sounded like magic before, now it might sound nuts. It *modifies* the SQL? How do we know `{querytest}` didn't mangle our SQL making all those changes? Another good question. Under the hood, `{querytest}` uses a SQL parser called [`sqlglot`](https://sqlglot.com/sqlglot.html) to do all of this delicate SQL surgery. `sqlglot` is an established, powerful Python package that supports more than 30 SQL dialects, and it's used by other open source projects like [`ibis`](https://ibis-project.org/) and `sqlmesh`. Because it works on a parsed version of the query rather than on raw text, we can add CTEs and swap table references without resorting to regex and hubris.
+While it may have sounded like magic before, now it might sound nuts. It *modifies* the SQL? How do we know `{querytest}` didn't mangle our SQL making all those changes? Under the hood, `{querytest}` uses a SQL parser called [`sqlglot`](https://sqlglot.com/sqlglot.html) to do all of this delicate SQL surgery. `sqlglot` is an established, powerful Python package that supports more than 30 SQL dialects, and it's used by other open source projects like [`ibis`](https://ibis-project.org/) and `sqlmesh`. Because it works on a parsed version of the query rather than on raw text, we can add CTEs and swap table references without resorting to regex and hubris.
 
 R folks may have noticed I said *Python* package. The R package talks to `sqlglot` through the `querytest` Python package via `{reticulate}`, and you don't need to set anything up: the first time you use `{querytest}`, reticulate downloads Python and the dependencies it needs.[^2] Only your SQL and your mock data cross over into Python. The query itself runs in R through `{DBI}`.
 
