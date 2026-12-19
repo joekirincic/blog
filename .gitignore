@@ -1,1 +1,6 @@
 /.quarto/
+
+**/*.quarto_ipynb
+
+# Rendered site: built by Netlify (netlify-build.sh), not committed
+/docs/
