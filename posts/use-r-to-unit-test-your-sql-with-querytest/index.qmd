@@ -2,7 +2,7 @@
 title: "Unit test your SQL with the `{querytest}` package"
 description: "Learn about new R and Python packages for unit testing SQL, no production data required."
 author: "Joe Kirincic"
-date: "2026-12-18"
+date: "2026-12-19"
 categories: [R,Python,databases]
 image: "thumbnail.jpg"
 image-alt: "Meme of a talk show host reading from a card, captioned: You said your joins don't duplicate rows. The unit test determined that was a lie."
@@ -338,7 +338,7 @@ The R package is only available on GitHub for now, but submissions to CRAN and R
 
 ```{r, eval=FALSE}
 # install.packages("pak")
-pak::pak("joekirincic/querytest-r")
+pak::pak("joekirincic/querytest-r@*release")
 ```
 
 ### Python
