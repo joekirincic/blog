@@ -4,6 +4,8 @@ description: "Learn about new R and Python packages for unit testing SQL, no pro
 author: "Joe Kirincic"
 date: "2026-12-18"
 categories: [R,Python,databases]
+image: "thumbnail.jpg"
+image-alt: "Meme of a talk show host reading from a card, captioned: You said your joins don't duplicate rows. The unit test determined that was a lie."
 draft: true
 ---
 
