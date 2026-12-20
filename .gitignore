@@ -8,3 +8,7 @@
 
 # Rendered site: built by Netlify (netlify-build.sh), not committed
 /docs/
+
+# Local Quarto overrides, such as _environment.local, which turns on the
+# drafts profile on this machine. Never commit: Netlify would publish drafts.
+/_*.local

@@ -2,7 +2,7 @@
 title: "Unit test your SQL with the `{querytest}` package"
 description: "Learn about new R and Python packages for unit testing SQL, no production data required."
 author: "Joe Kirincic"
-date: "2026-12-18"
+date: "2026-12-19"
 categories: [R,Python,databases]
 image: "thumbnail.jpg"
 image-alt: "Meme of a talk show host reading from a card, captioned: You said your joins don't duplicate rows. The unit test determined that was a lie."
@@ -21,7 +21,7 @@ That's not to say there's no tooling. [pgTAP](https://pgtap.org/documentation.ht
 
 ## A quick demo
 
-Let's look at some code to get us on the same page. Imagine we have a workflow for analyzing personal finance data. I use a tool called Monarch for this, and Monarch categorizes your transactions for you. It doesn't do a bad job, but it's not perfect. For example, it categorizes payments for gas and electric bills as "Gas & Electric" but the water payment gets categorized as "Water"[^5]; I would rather all three were combined under a new category called "Utilities". I also want transactions that don't fall neatly within my own scheme to be flagged as "Uncategorized". So one step in our workflow is a SQL query that cleans up the categories. Let's say the data lives in Postgres, and the query looks like the following.
+Let's look at some code to get us on the same page. Imagine we have a workflow for analyzing personal finance data. Our finance app categorizes all of our transactions. It doesn't do a bad job, but it's not perfect. For example, it categorizes payments for gas and electric bills as "Gas & Electric" but the water payment gets categorized as "Water"; I would rather all three were combined under a new category called "Utilities". I also want transactions that don't fall neatly within my own scheme to be flagged as "Uncategorized". So one step in our workflow is a SQL query that cleans up the categories. Let's say the data lives in Postgres, and the query looks like the following.
 
 ```{sql, eval=FALSE}
 SELECT
@@ -75,7 +75,6 @@ test_that("transactions land in the right category", {
     ignore_row_order = TRUE
   )
 })
-# Test passed with 1 success.
 ```
 
 ### Python
@@ -234,7 +233,6 @@ test_that("step01 remaps categories", {
     ignore_row_order = TRUE
   )
 })
-# Test passed with 1 success.
 ```
 
 ### Python
@@ -289,7 +287,6 @@ test_that("spend is totaled by month and category", {
     ignore_row_order = TRUE
   )
 })
-# Test passed with 1 success.
 ```
 
 ### Python
@@ -328,7 +325,7 @@ When `{querytest}` knows a construct won't keep its meaning on DuckDB, like Snow
 
 ## Try it out
 
-Limitations aside, I think these packages are in a good place to share. The examples in this post use version `0.3.0` of the Python package and `0.1.0` of the R package.
+Limitations aside, I think these packages are in a good place to share. The examples in this post use version `0.3.0` of the Python package and `0.1.1` of the R package.
 
 ::: {.panel-tabset group="language"}
 
@@ -338,7 +335,7 @@ The R package is only available on GitHub for now, but submissions to CRAN and R
 
 ```{r, eval=FALSE}
 # install.packages("pak")
-pak::pak("joekirincic/querytest-r")
+pak::pak("joekirincic/querytest-r@*release")
 ```
 
 ### Python
@@ -369,5 +366,3 @@ I've wanted tools like this for a long time, and I'm glad I can share them with 
 [^3]: Ask me how I know. An earlier draft of this post had a broken final SELECT that this exact test sailed right past.
 
 [^4]: Yikes.
-
-[^5]: This isn't actually true of Monarch; it's just for the sake of example.
