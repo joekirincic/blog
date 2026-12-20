@@ -21,7 +21,7 @@ That's not to say there's no tooling. [pgTAP](https://pgtap.org/documentation.ht
 
 ## A quick demo
 
-Let's look at some code to get us on the same page. Imagine we have a workflow for analyzing personal finance data. Our finance app categorizes all of our transactions. It doesn't do a bad job, but it's not perfect. For example, it categorizes payments for gas and electric bills as "Gas & Electric" but the water payment gets categorized as "Water"[^5]; I would rather all three were combined under a new category called "Utilities". I also want transactions that don't fall neatly within my own scheme to be flagged as "Uncategorized". So one step in our workflow is a SQL query that cleans up the categories. Let's say the data lives in Postgres, and the query looks like the following.
+Let's look at some code to get us on the same page. Imagine we have a workflow for analyzing personal finance data. Our finance app categorizes all of our transactions. It doesn't do a bad job, but it's not perfect. For example, it categorizes payments for gas and electric bills as "Gas & Electric" but the water payment gets categorized as "Water"; I would rather all three were combined under a new category called "Utilities". I also want transactions that don't fall neatly within my own scheme to be flagged as "Uncategorized". So one step in our workflow is a SQL query that cleans up the categories. Let's say the data lives in Postgres, and the query looks like the following.
 
 ```{sql, eval=FALSE}
 SELECT
@@ -366,5 +366,3 @@ I've wanted tools like this for a long time, and I'm glad I can share them with 
 [^3]: Ask me how I know. An earlier draft of this post had a broken final SELECT that this exact test sailed right past.
 
 [^4]: Yikes.
-
-[^5]: This isn't actually true of Monarch; it's just for the sake of example.
