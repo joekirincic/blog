@@ -2,7 +2,7 @@
 title: "Unit test your SQL with the `{querytest}` package"
 description: "Learn about new R and Python packages for unit testing SQL, no production data required."
 author: "Joe Kirincic"
-date: "2026-12-19"
+date: "2026-12-23"
 categories: [R,Python,databases]
 image: "thumbnail.jpg"
 image-alt: "Meme of a talk show host reading from a card, captioned: You said your joins don't duplicate rows. The unit test determined that was a lie."
@@ -79,7 +79,7 @@ test_that("transactions land in the right category", {
 
 ### Python
 
-Here's the same test in Python with `pytest`. The only real difference is that the mocks are lists of dicts instead of data frames.
+Here's the same test in Python with `pytest`. The mocks here are lists of dicts, but pandas and polars DataFrames work too.
 
 ```{python, eval=FALSE}
 from pathlib import Path
@@ -158,7 +158,7 @@ Row 4, 'new_category': actual 'Uncategorized', expected 'Utilities'
 
 Everything's "Uncategorized", because "Gas & Electric" never equals "gas & electric". We found that out in less than a second, on our laptop, without a database in sight.
 
-If you'd rather get the rows back and write your own expectations, the `run_mocked()` function takes the same arguments and returns the query results: a data frame in R, a list of dicts in Python. It all sounds simple, and that's deliberate. When I set out to make these packages, I wanted the experience of testing SQL to be stupid simple. Now that we've seen some code, let's talk about how all of this works.
+If you'd rather get the rows back and write your own expectations, the `run_mocked()` function takes the same arguments and returns the query results: a data frame in R, and in Python a list of dicts that you can convert with `.to_pandas()` or `.to_polars()`. It all sounds simple, and that's deliberate. When I set out to make these packages, I wanted the experience of testing SQL to be stupid simple. Now that we've seen some code, let's talk about how all of this works.
 
 ## How `{querytest}` works
 
@@ -325,7 +325,7 @@ When `{querytest}` knows a construct won't keep its meaning on DuckDB, like Snow
 
 ## Try it out
 
-Limitations aside, I think these packages are in a good place to share. The examples in this post use version `0.3.0` of the Python package and `0.1.1` of the R package.
+Limitations aside, I think these packages are in a good place to share. The examples in this post use version `0.4.0` of the Python package and `0.2.0` of the R package.
 
 ::: {.panel-tabset group="language"}
 
