@@ -6,7 +6,7 @@ date: "2026-12-23"
 categories: [R,Python,databases]
 image: "thumbnail.jpg"
 image-alt: "Meme of a talk show host reading from a card, captioned: You said your joins don't duplicate rows. The unit test determined that was a lie."
-draft: true
+draft: false
 ---
 
 ## Introduction
@@ -17,7 +17,7 @@ You've just finished an 800 line SQL query. It's a beautiful behemoth with CTEs,
 
 ## Motivation
 
-I've been writing SQL for almost a decade[^2]. Most relational data lives in databases, and when you're processing millions or billions of records, it's best to do that work on the engine designed for it, which means writing SQL. SQL is great, but it has its warts, and the biggest one for me has been testing. SQL has comparatively little tooling for automated testing compared to other programming languages like R or Python.
+I've been writing SQL for almost a decade[^2]. Most relational data lives in databases, and when you're processing millions or billions of records, it's best to do that work on the engine designed for it, which means writing SQL. SQL is great, but it has its warts, and the biggest one for me has been testing. SQL has little tooling for automated testing compared to other programming languages like R or Python.
 
 [^2]: Yikes.
 
@@ -166,7 +166,7 @@ What we just saw might seem like magic. How could passing mock data work when th
 
 While it may have sounded like magic before, now it might sound nuts. It *modifies* the SQL? How do we know `{querytest}` didn't mangle our SQL making all those changes? Under the hood, `{querytest}` uses a SQL parser called [`sqlglot`](https://sqlglot.com/sqlglot.html) to do all of this delicate SQL surgery. `sqlglot` is an established, powerful Python package that supports more than 30 SQL dialects, and it's used by other open source projects like [`ibis`](https://ibis-project.org/) and `sqlmesh`. Because it works on a parsed version of the query rather than on raw text, we can add CTEs and swap table references without resorting to regex and hubris.
 
-R folks may have noticed I said *Python* package. The R package talks to `sqlglot` through the `querytest` Python package via `{reticulate}`, and you don't need to set anything up: the first time you use `{querytest}`, reticulate downloads Python and the dependencies it needs.[^3] Only your SQL and your mock data cross over into Python. The query itself runs in R through `{DBI}`.
+R folks may have noticed I said *Python* package. The R package talks to `sqlglot` through the `querytest` Python package via `{reticulate}`, and you don't need to set anything up: the first time you use `{querytest}`, reticulate downloads Python and the dependencies it needs[^3]. Only your SQL and your mock data cross over into Python. The query itself runs in R through `{DBI}`.
 
 [^3]: That first call needs a network connection. If you manage your own Python environments, `?querytest_available` explains how to point `{querytest}` at one.
 
@@ -267,7 +267,7 @@ def test_step01_remaps_categories():
 ```
 :::
 
-Under the hood, `select_cte` replaces the final SELECT with `SELECT * FROM step01`. That's handy, but it comes with a catch: nothing after `step01` runs, so this test can't tell us whether the rest of the query works.[^4] The final SELECT deserves a test of its own.
+Under the hood, `select_cte` replaces the final SELECT with `SELECT * FROM step01`. That's handy, but it comes with a catch: nothing after `step01` runs, so this test can't tell us whether the rest of the query works[^4]. The final SELECT deserves a test of its own.
 
 [^4]: Ask me how I know. An earlier draft of this post had a broken final SELECT that this exact test sailed right past.
 
