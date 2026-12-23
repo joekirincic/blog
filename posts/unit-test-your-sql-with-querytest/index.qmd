@@ -11,11 +11,15 @@ draft: true
 
 ## Introduction
 
-You've just finished an 800 line SQL query. It's a beautiful behemoth with CTEs, some window functions, and a bunch of joins you're mostly sure won't duplicate rows. How do you know it's right? If you're like me, you run it against whatever's sitting in the prod database, verifying against a representative sample and hoping for the best. We all know how well that goes, and I think we can do better. In this post, I want to introduce a new project I've been working on called `{querytest}`. It's a pair of R and Python packages whose purpose is to make writing unit tests for SQL not only possible but easy.
+You've just finished an 800 line SQL query. It's a beautiful behemoth with CTEs, some window functions, and a bunch of joins you're mostly sure won't duplicate rows. How do you know it's right? If you're like me, you run it against whatever's sitting in the prod database, verifying against a representative sample and hoping for the best. We all know how well that goes, and I think we can do better. In this post, I want to introduce a new project I've been working on called `{querytest}`[^1]. It's a pair of R and Python packages whose purpose is to make writing unit tests for SQL not only possible but easy.
+
+[^1]: There's a convention in the R community to put `{}` around R package names. I use that convention throughout this post for consistency, but everything said here applies to the Python package as well.
 
 ## Motivation
 
-I've been writing SQL for almost a decade[^4]. Most relational data lives in databases, and when you're processing millions or billions of records, it's best to do that work on the engine designed for it, which means writing SQL. SQL is great, but it has its warts, and the biggest one for me has been testing.
+I've been writing SQL for almost a decade[^2]. Most relational data lives in databases, and when you're processing millions or billions of records, it's best to do that work on the engine designed for it, which means writing SQL. SQL is great, but it has its warts, and the biggest one for me has been testing. SQL has comparatively little tooling for automated testing compared to other programming languages like R or Python.
+
+[^2]: Yikes.
 
 That's not to say there's no tooling. [pgTAP](https://pgtap.org/documentation.html) has been around for a while, but it was designed for DBAs, not data analysts and data scientists. [`dbt`](https://docs.getdbt.com/) and [`sqlmesh`](https://sqlmesh.readthedocs.io/) both let you write unit tests with mocked inputs, and `sqlmesh` can even run them on DuckDB instead of your warehouse. These are great tools, but they only work within their framework: your SQL has to live in a dbt or SQLMesh project, and the tests are written in YAML. A lot of the SQL I write doesn't fit that mold. It's a `.sql` file/string in a script, or a Shiny app, or a FastAPI/Plumber API. Besides, R and Python already have amazing tooling for automated tests. What would be ideal is if I could use `{testthat}` or `pytest` to test my SQL as well. That's precisely what `{querytest}` does.
 
@@ -32,10 +36,9 @@ LEFT JOIN raw.category_map cm
 ON LOWER(TRIM(BOTH ' ' FROM t.category)) = cm.category_key
 ```
 
-We have a table of raw transactions and a curated table called `category_map` that maps category values like "Gas & Electric" to "Utilities". By joining the two along a normalized string key, we remap the original categories into the new ones, and anything `category_map` doesn't cover gets "Uncategorized". Below are code snippets using R and Python.
+We have a table of raw transactions and a curated table called `category_map` that maps category values like "Gas & Electric" to "Utilities". By joining the two along a normalized string key, we remap the original categories into the new ones, and anything `category_map` doesn't cover gets "Uncategorized". Below are code snippets of `{querytest}` in action.
 
 ::: {.panel-tabset group="language"}
-
 ### R
 
 ```{r, eval=FALSE}
@@ -118,18 +121,16 @@ def test_transactions_land_in_the_right_category():
         ignore_row_order=True,
     )
 ```
-
 :::
 
-There's not much to it. The mock data is two small data frames in R and two lists of dicts in Python, and they only need the columns our query touches. Notice the second transaction: its category is in all-caps and has a stray leading space, which is exactly the kind of mess our normalized join is supposed to handle. `expect_query_result()` swaps our mocks in for the real tables, runs the query, and compares what comes back to the rows we expect. We tell it the SQL is written for Postgres with `source_dialect`, and since our query has no `ORDER BY`, we tell it to ignore row order.[^1]
+There's not much to it. The mock data is two small data frames in R and two lists of dicts in Python, and they only need the columns our query touches. Notice the second transaction: its category is in all-caps and has a stray leading space, which is exactly the kind of mess our normalized join is supposed to handle. `expect_query_result()` swaps our mocks in for the real tables, runs the query, and compares what comes back to the rows we expect. We tell it the SQL is written for Postgres with `source_dialect`, and since our query has no `ORDER BY`, we tell it to ignore row order.
 
 A test that can't fail isn't worth much, so let's break something. Suppose we'd gotten lazy and written the join as `ON t.category = cm.category_key`. Here's what our test runners output.
 
 ::: {.panel-tabset group="language"}
-
 ### R
 
-```text
+``` text
 The query's rows differ from `expected`.
 
 actual vs expected
@@ -145,7 +146,7 @@ actual vs expected
 
 ### Python
 
-```text
+``` text
 AssertionError: The query's rows differ from `expected`.
 
 Rows are compared sorted, and numbered in that order.
@@ -153,12 +154,11 @@ Row 2, 'new_category': actual 'Uncategorized', expected 'Utilities'
 Row 3, 'new_category': actual 'Uncategorized', expected 'Utilities'
 Row 4, 'new_category': actual 'Uncategorized', expected 'Utilities'
 ```
-
 :::
 
 Everything's "Uncategorized", because "Gas & Electric" never equals "gas & electric". We found that out in less than a second, on our laptop, without a database in sight.
 
-If you'd rather get the rows back and write your own expectations, the `run_mocked()` function takes the same arguments and returns the query results: a data frame in R, and in Python a list of dicts that you can convert with `.to_pandas()` or `.to_polars()`. It all sounds simple, and that's deliberate. When I set out to make these packages, I wanted the experience of testing SQL to be stupid simple. Now that we've seen some code, let's talk about how all of this works.
+If you'd rather get the rows back and write your own expectations, the `run_mocked()` function takes the same arguments and returns the query results: a data frame in R, and in Python a list of dicts that you can convert to dataframes with `.to_pandas()` or `.to_polars()`. It all sounds simple, and that's deliberate. When I set out to make these packages, I wanted the experience of testing SQL to be stupid simple. Now that we've seen some code, let's talk about how all of this works.
 
 ## How `{querytest}` works
 
@@ -166,7 +166,9 @@ What we just saw might seem like magic. How could passing mock data work when th
 
 While it may have sounded like magic before, now it might sound nuts. It *modifies* the SQL? How do we know `{querytest}` didn't mangle our SQL making all those changes? Under the hood, `{querytest}` uses a SQL parser called [`sqlglot`](https://sqlglot.com/sqlglot.html) to do all of this delicate SQL surgery. `sqlglot` is an established, powerful Python package that supports more than 30 SQL dialects, and it's used by other open source projects like [`ibis`](https://ibis-project.org/) and `sqlmesh`. Because it works on a parsed version of the query rather than on raw text, we can add CTEs and swap table references without resorting to regex and hubris.
 
-R folks may have noticed I said *Python* package. The R package talks to `sqlglot` through the `querytest` Python package via `{reticulate}`, and you don't need to set anything up: the first time you use `{querytest}`, reticulate downloads Python and the dependencies it needs.[^2] Only your SQL and your mock data cross over into Python. The query itself runs in R through `{DBI}`.
+R folks may have noticed I said *Python* package. The R package talks to `sqlglot` through the `querytest` Python package via `{reticulate}`, and you don't need to set anything up: the first time you use `{querytest}`, reticulate downloads Python and the dependencies it needs.[^3] Only your SQL and your mock data cross over into Python. The query itself runs in R through `{DBI}`.
+
+[^3]: That first call needs a network connection. If you manage your own Python environments, `?querytest_available` explains how to point `{querytest}` at one.
 
 This idea of using CTEs to inline mock data and test SQL is very powerful, but I can't take credit for it. I got the idea from Tobias Lampert's talk at PyData Berlin 2024, [Unleashing Confidence in SQL Development through Unit Testing](https://www.youtube.com/watch?v=YRVTWwFFd8c). It's definitely worth watching if testing SQL interests you. One project called [`sql-mock`](https://github.com/DeepL/sql-mock/tree/main) implements a similar approach as a Python package. My contribution is similar to `sql-mock`'s, though I'm providing packages in both R and Python instead of just one.
 
@@ -174,13 +176,13 @@ This idea of using CTEs to inline mock data and test SQL is very powerful, but I
 
 Now that we've seen how it works, it's worth asking how this is better than what we were already doing, which for most of us is running the query against a dev or prod database and checking the results by hand.
 
-For one, our tests don't depend on a database having the right data in it. Anybody that's worked in lower environments knows the pain of dealing with databases that hold relatively little data, often of dubious quality. If there aren't records matching the scenario you need to test, or a teammate deletes the ones you relied on, you're SOL. With mocks, the scenario lives in the test.
+- Our tests don't depend on a database having the right data in it. Anybody that's worked in lower environments knows the pain of dealing with databases that hold relatively little data, often of dubious quality. If there aren't records matching the scenario you need to test, or a teammate deletes the ones you relied on, you're SOL. With mocks, the scenario lives in the test.
 
-It's also portable. Testing locally is great, but eventually we want our tests to run as part of a CI/CD pipeline. DuckDB runs in-memory, so there's no separate database to provision in GitHub Actions like you would with Postgres.
+- It's also portable. Testing locally is great, but eventually we want our tests to run as part of a CI/CD pipeline. DuckDB runs in-memory, so there's no separate database to provision in GitHub Actions like you would with Postgres.
 
-It's fast. We're testing the behavior of a query, so we don't need large datasets; we want the smallest dataset that exercises that behavior. The test from our demo runs in a few hundredths of a second, so a suite of hundreds finishes in seconds.
+- It's fast. We're testing the behavior of a query, so we don't need large datasets; we want the smallest dataset that exercises that behavior. The test from our demo runs in a few hundredths of a second, so a suite of hundreds finishes in seconds.
 
-And it plays nicely with the tools we already use. Our tests are ordinary `{testthat}` and `pytest` tests, so everything those frameworks provide (fixtures, parameterized tests, snapshots) is on the table. You're also not forced to work inside these test frameworks either: you can use `{querytest}` in any script you're working on.
+- It plays nicely with the tools we already use. Our tests are ordinary `{testthat}` and `pytest` tests, so everything those frameworks provide (fixtures, parameterized tests, snapshots) is on the table. You're also not forced to work inside these test frameworks either: you can use `{querytest}` in any script you're working on.
 
 ## My favorite feature: testing individual CTEs
 
@@ -206,7 +208,6 @@ GROUP BY 1, 2
 The final SELECT only shows us totals, so if a category's total is off, we can't see which transactions went where. To check the join on its own, we point the test at `step01`.
 
 ::: {.panel-tabset group="language"}
-
 ### R
 
 ```{r, eval=FALSE}
@@ -264,13 +265,13 @@ def test_step01_remaps_categories():
         ignore_row_order=True,
     )
 ```
-
 :::
 
-Under the hood, `select_cte` replaces the final SELECT with `SELECT * FROM step01`. That's handy, but it comes with a catch: nothing after `step01` runs, so this test can't tell us whether the rest of the query works.[^3] The final SELECT deserves a test of its own.
+Under the hood, `select_cte` replaces the final SELECT with `SELECT * FROM step01`. That's handy, but it comes with a catch: nothing after `step01` runs, so this test can't tell us whether the rest of the query works.[^4] The final SELECT deserves a test of its own.
+
+[^4]: Ask me how I know. An earlier draft of this post had a broken final SELECT that this exact test sailed right past.
 
 ::: {.panel-tabset group="language"}
-
 ### R
 
 ```{r, eval=FALSE}
@@ -305,10 +306,9 @@ def test_spend_is_totaled_by_month_and_category():
         ignore_row_order=True,
     )
 ```
-
 :::
 
-As someone who writes a lot of SQL, this is huge for me. That 3,000 line SQL script is a lot less dreadful when you can test it one CTE at a time.
+As someone who writes a lot of SQL, this is huge for me. That 800 line SQL script is a lot less dreadful when you can test it one CTE at a time.
 
 ## Limitations
 
@@ -328,7 +328,6 @@ When `{querytest}` knows a construct won't keep its meaning on DuckDB, like Snow
 Limitations aside, I think these packages are in a good place to share. The examples in this post use version `0.4.0` of the Python package and `0.2.0` of the R package.
 
 ::: {.panel-tabset group="language"}
-
 ### R
 
 The R package is only available on GitHub for now, but submissions to CRAN and R-Universe are in the works.
@@ -347,7 +346,6 @@ pip install "querytest[duckdb]"
 # or
 uv add "querytest[duckdb]"
 ```
-
 :::
 
 The code and docs live here:
@@ -358,11 +356,3 @@ The code and docs live here:
 ## Conclusion
 
 I've wanted tools like this for a long time, and I'm glad I can share them with you. Please take the packages out for a spin in your own projects and let me know what you think. I want them to be something teams can rely on, so if you find a bug, or worse, a query that passes on DuckDB and gives a different answer on your database, I'd like to hear about it. The issue trackers for [Python](https://github.com/joekirincic/querytest-py/issues) and [R](https://github.com/joekirincic/querytest-r/issues) are open.
-
-[^1]: One gotcha: `{testthat}` runs each test file from the directory it lives in, so a bare relative path like `"sql/clean-categories.sql"` won't resolve. `here::here()` builds the path from the project root instead.
-
-[^2]: That first call needs a network connection. If you manage your own Python environments, `?querytest_available` explains how to point `{querytest}` at one.
-
-[^3]: Ask me how I know. An earlier draft of this post had a broken final SELECT that this exact test sailed right past.
-
-[^4]: Yikes.
